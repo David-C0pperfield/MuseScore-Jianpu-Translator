@@ -1,0 +1,160 @@
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	color: #222;
+	background: #f5f5f7;
+}
+
+#app {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+}
+
+.topbar {
+	padding: 10px 16px;
+	background: #fff;
+	border-bottom: 1px solid #e2e2e6;
+	flex: none;
+}
+
+.topbar h1 {
+	font-size: 18px;
+	margin: 0 0 8px;
+}
+
+.toolbar {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.file-picker {
+	position: relative;
+	overflow: hidden;
+	display: inline-block;
+}
+
+.file-picker input {
+	position: absolute;
+	left: 0;
+	top: 0;
+opacity: 0;
+	height: 100%;
+	cursor: pointer;
+}
+
+.file-picker span,
+.toolbar button {
+	display: inline-block;
+	padding: 6px 14px;
+	border-radius: 6px;
+	border: 1px solid #c9c9cf;
+	background: #fff;
+	font-size: 14px;
+	cursor: pointer;
+	user-select: none;
+}
+
+.toolbar button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.toolbar button:not(:disabled):hover,
+.file-picker:hover span {
+	background: #f0f0f4;
+}
+
+.status {
+	margin-top: 6px;
+	font-size: 13px;
+	color: #666;
+	min-height: 18px;
+	white-space: pre-wrap;
+}
+
+.status.error {
+	color: #c0392b;
+}
+
+.workspace {
+	flex: 1;
+	display: flex;
+	min-height: 0;
+	gap: 12px;
+	padding: 12px;
+}
+
+.code-pane,
+.preview-pane {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	background: #fff;
+	border: 1px solid #e2e2e6;
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.code-pane {
+	flex: 0 0 34%;
+}
+
+.preview-pane {
+	flex: 1;
+}
+
+.pane-title {
+	flex: none;
+	padding: 6px 12px;
+	font-size: 13px;
+	color: #666;
+	border-bottom: 1px solid #eee;
+	background: #fafafa;
+}
+
+#code {
+	flex: 1;
+	border: none;
+	outline: none;
+	resize: none;
+	padding: 10px 12px;
+	font-family: "SF Mono", Menlo, Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+#preview {
+	flex: 1;
+	overflow: auto;
+	padding: 12px 16px;
+}
+
+.progress,
+.errors {
+	flex: none;
+	padding: 6px 12px;
+	font-size: 13px;
+}
+
+.progress {
+	color: #666;
+}
+
+.errors {
+	color: #c0392b;
+	white-space: pre-wrap;
+	background: #fdecea;
+	max-height: 30%;
+	overflow: auto;
+}
+
+.hidden {
+	display: none;
+}

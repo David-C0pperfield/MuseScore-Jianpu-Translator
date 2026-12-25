@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>MuseScore 转简谱</title>
+</head>
+<body>
+	<div id="app">
+		<header class="topbar">
+			<h1>MuseScore 转简谱</h1>
+			<div class="toolbar">
+				<label class="file-picker">
+					<input type="file" id="file-input" accept=".mscz,.mscx,.zip" />
+					<span>选择 .mscz / .mscx 文件</span>
+				</label>
+				<button id="load-sample" type="button">示例：测试谱</button>
+				<button id="load-sample-2" type="button">示例：Czerny 指法练习</button>
+				<button id="render-btn" type="button" disabled>渲染简谱</button>
+				<button id="download-btn" type="button" disabled>下载 NMN 代码</button>
+			</div>
+			<div id="status" class="status"></div>
+		</header>
+		<main class="workspace">
+			<section class="code-pane">
+				<div class="pane-title">Sparks NMN 代码（可手动修改后重新渲染）</div>
+				<textarea id="code" spellcheck="false" placeholder="转换结果将显示在这里……"></textarea>
+			</section>
+			<section class="preview-pane">
+				<div class="pane-title">简谱预览</div>
+				<div id="render-progress" class="progress hidden"></div>
+				<div id="preview"></div>
+				<div id="errors" class="errors hidden"></div>
+			</section>
+		</main>
+	</div>
+	<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
