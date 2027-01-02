@@ -178,13 +178,26 @@ function emitLongToken(out: string[], token: string, beats: number, tieOut = fal
 		const r = beats - 1 - dotBonus(k)
 		if(r > -1e-6 && Math.abs(r - Math.round(r)) < 1e-6) { d = k; break }
 	}
+	const headIdx = out.length
 	out.push(token + '.'.repeat(d) + (tieOut ? '~' : ''))
 	let remain = beats - 1 - dotBonus(d)
-	// 延音线：优先整拍 `-`；余下恰好 1.5/1.75 拍时用带附点的延音线
+	// 延音线：优先整拍 `-`；余下恰好 1.5/1.75 拍时用带附点的延音线；不足 1 拍的余数用同音延音短音符补足
 	while(remain > 1e-6) {
 		if(Math.abs(remain - 1.75) < 1e-6) { out.push('-..'); remain -= 1.75 }
 		else if(Math.abs(remain - 1.5) < 1e-6) { out.push('-.'); remain -= 1.5 }
-		else { out.push('-'); remain -= 1 }
+		else if(remain >= 1 - 1e-6) { out.push('-'); remain -= 1 }
+		else {
+			const depth = beamDepth(remain)
+			const dots = '.'.repeat(shortNoteDots(remain, depth))
+			if(token === '0') {
+				out.push('('.repeat(depth) + '0' + dots + ')'.repeat(depth))
+			} else {
+				// 头部加延音线连到尾部的不足一拍短音符
+				if(!out[headIdx].endsWith('~')) out[headIdx] += '~'
+				out.push('('.repeat(depth) + token + dots + (tieOut ? '~' : '') + ')'.repeat(depth))
+			}
+			remain = 0
+		}
 	}
 }
 
