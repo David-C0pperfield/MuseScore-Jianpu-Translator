@@ -9,6 +9,7 @@ const fileInput = document.getElementById('file-input') as HTMLInputElement
 const loadSampleBtn = document.getElementById('load-sample') as HTMLButtonElement
 const renderBtn = document.getElementById('render-btn') as HTMLButtonElement
 const downloadBtn = document.getElementById('download-btn') as HTMLButtonElement
+const printBtn = document.getElementById('print-btn') as HTMLButtonElement
 const statusEl = document.getElementById('status') as HTMLDivElement
 const codeEl = document.getElementById('code') as HTMLTextAreaElement
 const previewEl = document.getElementById('preview') as HTMLDivElement
@@ -59,6 +60,7 @@ function renderNMN() {
 		equifield = new Equifield(previewEl as HTMLDivElement)
 		equifield.resize()
 		equifield.render(fields)
+		printBtn.disabled = false
 		setStatus('渲染完成。')
 	} catch(err: any) {
 		console.error(err)
@@ -134,6 +136,18 @@ downloadBtn.addEventListener('click', () => {
 	a.click()
 	URL.revokeObjectURL(a.href)
 })
+
+printBtn.addEventListener('click', () => {
+	if(!equifield) return
+	const titleMatch = codeEl.value.match(/^Dt:\s*(.+)$/m)
+	const prevTitle = document.title
+	if(titleMatch?.[1]) document.title = titleMatch[1].trim()
+	window.print()
+	document.title = prevTitle
+})
+
+window.addEventListener('beforeprint', () => { equifield?.resize() })
+window.addEventListener('afterprint', () => { equifield?.resize() })
 
 // 支持直接把文件拖到页面上
 document.addEventListener('dragover', e => { e.preventDefault() })

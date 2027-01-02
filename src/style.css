@@ -158,3 +158,48 @@ opacity: 0;
 .hidden {
 	display: none;
 }
+
+@page {
+	size: A4;
+	margin: 12mm;
+}
+
+@media print {
+	body {
+		background: #fff;
+	}
+
+	#app {
+		display: block;
+		height: auto;
+	}
+
+	.topbar,
+	.code-pane,
+	.pane-title,
+	.progress,
+	.errors {
+		display: none !important;
+	}
+
+	.workspace {
+		display: block;
+		padding: 0;
+	}
+
+	.preview-pane {
+		border: none;
+		border-radius: 0;
+		overflow: visible;
+	}
+
+	#preview {
+		overflow: visible;
+		padding: 0;
+	}
+
+	.wcl-equifield-field {
+		break-inside: avoid;
+		page-break-inside: avoid;
+	}
+}
