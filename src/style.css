@@ -161,7 +161,7 @@ opacity: 0;
 
 @page {
 	size: A4;
-	margin: 12mm;
+	margin: 0;
 }
 
 @media print {
@@ -195,7 +195,7 @@ opacity: 0;
 
 	#preview {
 		overflow: visible;
-		padding: 0;
+		padding: 14mm 12mm;
 	}
 
 	.wcl-equifield-field {
