@@ -64,6 +64,8 @@ interface RawEvent {
 	pitch: number
 	tuplet: TupletGroup | null
 	isRest: boolean
+	/** 是否存在跨小节向后延伸的延音线 */
+	tieOut?: boolean
 }
 
 interface NoteEvent {
@@ -73,6 +75,8 @@ interface NoteEvent {
 	beats: number
 	/** 是否处于连音符（tuplet）内 */
 	tuplet: TupletGroup | null
+	/** 是否存在跨小节向后延伸的延音线 */
+	tieOut?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -151,12 +155,20 @@ function beamDepth(beats: number): number {
 	return d
 }
 
+/** 不足一拍的短音符在给定括号层数下需要附加的附点数（如 0.75 拍在 1 层下为 1 个附点） */
+function shortNoteDots(beats: number, depth: number): number {
+	const base = Math.pow(0.5, depth)
+	let dots = 0
+	while(dots < 3 && base * (1 + dotBonus(dots + 1)) <= beats + 1e-6) dots++
+	return dots
+}
+
 /**
  * 生成一拍以上的音符/休止符 token 序列：
  * 先选择合适的附点数（优先让余数落在整拍上），再用 `-`（可带附点）补足余下拍数。
  * 例：1 拍→`1`；2 拍→`1 -`；1.5 拍→`1.`；3 拍→`1. -.`；4 拍→`1 - - -`
  */
-function emitLongToken(out: string[], token: string, beats: number) {
+function emitLongToken(out: string[], token: string, beats: number, tieOut = false) {
 	// 理论最大附点数（dotBonus 收敛于 1，必须设上限避免死循环）
 	let maxD = 0
 	while(maxD < 4 && 1 + dotBonus(maxD + 1) <= beats + 1e-6) maxD++
@@ -166,13 +178,26 @@ function emitLongToken(out: string[], token: string, beats: number) {
 		const r = beats - 1 - dotBonus(k)
 		if(r > -1e-6 && Math.abs(r - Math.round(r)) < 1e-6) { d = k; break }
 	}
-	out.push(token + '.'.repeat(d))
+	const headIdx = out.length
+	out.push(token + '.'.repeat(d) + (tieOut ? '~' : ''))
 	let remain = beats - 1 - dotBonus(d)
-	// 延音线：优先整拍 `-`；余下恰好 1.5/1.75 拍时用带附点的延音线
+	// 延音线：优先整拍 `-`；余下恰好 1.5/1.75 拍时用带附点的延音线；不足 1 拍的余数用同音延音短音符补足
 	while(remain > 1e-6) {
 		if(Math.abs(remain - 1.75) < 1e-6) { out.push('-..'); remain -= 1.75 }
 		else if(Math.abs(remain - 1.5) < 1e-6) { out.push('-.'); remain -= 1.5 }
-		else { out.push('-'); remain -= 1 }
+		else if(remain >= 1 - 1e-6) { out.push('-'); remain -= 1 }
+		else {
+			const depth = beamDepth(remain)
+			const dots = '.'.repeat(shortNoteDots(remain, depth))
+			if(token === '0') {
+				out.push('('.repeat(depth) + '0' + dots + ')'.repeat(depth))
+			} else {
+				// 头部加延音线连到尾部的不足一拍短音符
+				if(!out[headIdx].endsWith('~')) out[headIdx] += '~'
+				out.push('('.repeat(depth) + token + dots + (tieOut ? '~' : '') + ')'.repeat(depth))
+			}
+			remain = 0
+		}
 	}
 }
 
@@ -247,7 +272,8 @@ function renderMeasure(items: NoteEvent[]): string {
 					sum += v
 				}
 				const depth = beamDepth(v)
-				out.push('('.repeat(depth) + members.map(m => m.token).join('') + ')'.repeat(depth))
+				const dots = '.'.repeat(shortNoteDots(v, depth))
+				out.push('('.repeat(depth) + members.map(m => m.token + dots + (m.tieOut ? '~' : '')).join('') + ')'.repeat(depth))
 				pos += sum
 				k += members.length
 			}
@@ -255,7 +281,7 @@ function renderMeasure(items: NoteEvent[]): string {
 		}
 
 		// 一拍及以上的音：token + 附点 + 延音线
-		emitLongToken(out, it.token, it.beats)
+		emitLongToken(out, it.token, it.beats, !!it.tieOut)
 		pos += it.beats
 		i++
 	}
@@ -395,7 +421,7 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 					items.push({ token: '0', beats: (ev.tick - cursor) / division, tuplet: null })
 					cursor = ev.tick
 				}
-				items.push({ token: ev.token, beats: ev.ticks / division, tuplet: ev.tuplet })
+				items.push({ token: ev.token, beats: ev.ticks / division, tuplet: ev.tuplet, tieOut: ev.tieOut })
 				cursor = ev.tick + ev.ticks
 			}
 			if(cursor < meterTicks - 1) {
@@ -470,8 +496,12 @@ function collectVoiceEvents(container: Element, division: number, state: Collect
 	let tick = 0
 	let pendingTie: RawEvent | null = null
 
-	const flushTie = () => {
-		if(pendingTie) { events.push(pendingTie); pendingTie = null }
+	const flushTie = (isEndOfMeasure = false) => {
+		if(pendingTie) {
+			if(isEndOfMeasure) pendingTie.tieOut = true
+			events.push(pendingTie)
+			pendingTie = null
+		}
 	}
 
 	const beatsToTicks = (beats: number) => Math.round(beats * division)
@@ -538,20 +568,28 @@ function collectVoiceEvents(container: Element, division: number, state: Collect
 						isRest: false,
 					}
 
-					// 延音线：有 <next> 为连向下个音，有 <prev> 为承接上个音
-					const tieSpanners = Array.from(child.getElementsByTagName('Spanner'))
+					// 延音线：有 <next> 为连向下个音，有 <prev> 为承接上个音（按最高音判定）
+					const tieSpanners = Array.from(topNote.getElementsByTagName('Spanner'))
 						.filter(sp => sp.getAttribute('type') === 'Tie')
 					const hasForward = tieSpanners.some(sp => sp.getElementsByTagName('next').length > 0)
 					const hasBackward = tieSpanners.some(sp => sp.getElementsByTagName('prev').length > 0)
-					if(hasForward) {
-						if(pendingTie) pendingTie.ticks += ticks
-						else pendingTie = ev
+					if(hasForward && hasBackward) {
+						if(pendingTie && pendingTie.pitch === ev.pitch) pendingTie.ticks += ticks
+						else { flushTie(false); pendingTie = ev }
+					} else if(hasForward) {
+						flushTie(false)
+						pendingTie = ev
 					} else if(hasBackward) {
-						// 承接前音：时值并入，等后续事件或声部结束时再落地
-						if(pendingTie) pendingTie.ticks += ticks
-						else events.push(ev)
+						// 延音链终点：合并后立刻落地，避免后续音符被错误并入或误判为跨小节延音
+						if(pendingTie && pendingTie.pitch === ev.pitch) {
+							pendingTie.ticks += ticks
+							flushTie(false)
+						} else {
+							flushTie(false)
+							events.push(ev)
+						}
 					} else {
-						flushTie()
+						flushTie(false)
 						events.push(ev)
 					}
 					tick += ticks
@@ -580,6 +618,6 @@ function collectVoiceEvents(container: Element, division: number, state: Collect
 		}
 	}
 	walk(container)
-	flushTie()
+	flushTie(true)
 	return events
 }
