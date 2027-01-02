@@ -560,15 +560,23 @@ function collectVoiceEvents(container: Element, division: number, state: Collect
 						.filter(sp => sp.getAttribute('type') === 'Tie')
 					const hasForward = tieSpanners.some(sp => sp.getElementsByTagName('next').length > 0)
 					const hasBackward = tieSpanners.some(sp => sp.getElementsByTagName('prev').length > 0)
-					if(hasForward) {
-						if(pendingTie) pendingTie.ticks += ticks
-						else pendingTie = ev
+					if(hasForward && hasBackward) {
+						if(pendingTie && pendingTie.pitch === ev.pitch) pendingTie.ticks += ticks
+						else { flushTie(false); pendingTie = ev }
+					} else if(hasForward) {
+						flushTie(false)
+						pendingTie = ev
 					} else if(hasBackward) {
-						// 承接前音：时值并入，等后续事件或声部结束时再落地
-						if(pendingTie) pendingTie.ticks += ticks
-						else events.push(ev)
+						// 延音链终点：合并后立刻落地，避免后续音符被错误并入或误判为跨小节延音
+						if(pendingTie && pendingTie.pitch === ev.pitch) {
+							pendingTie.ticks += ticks
+							flushTie(false)
+						} else {
+							flushTie(false)
+							events.push(ev)
+						}
 					} else {
-						flushTie()
+						flushTie(false)
 						events.push(ev)
 					}
 					tick += ticks
