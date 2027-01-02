@@ -332,6 +332,8 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 	let meterSeen = false
 	let qpm: number | undefined
 	const seenKeys = new Set<number>()
+	// 记录每个小节的拍号变化（跨声部共享，以第一声部为准，便于多声部同步）
+	const measureTimeSigs: Array<{ n: number; d: number } | null> = []
 
 	// --- 逐 Staff 转换 ---
 	staffEls.forEach((staffEl, staffIndex) => {
@@ -339,15 +341,21 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 		const partName = staffNames[staffId] ?? ''
 
 		const measuresText: string[] = []
+		const barPrefixes: string[] = []
 		let tonicPc = 0
 		let keySeen = false
-		let meterBeats = 4
+		let curSigN = sigN
+		let curSigD = sigD
+		let meterBeats = curSigN * (4 / curSigD)
 
-		for(const measure of Array.from(staffEl.children).filter(el => el.tagName === 'Measure')) {
+		const measureEls = Array.from(staffEl.children).filter(el => el.tagName === 'Measure')
+		for(let mIdx = 0; mIdx < measureEls.length; mIdx++) {
+			const measure = measureEls[mIdx]
 			// 收集本小节所有声部的事件
 			const voiceEls = Array.from(measure.children).filter(el => el.tagName === 'voice')
 			const containers = voiceEls.length > 0 ? voiceEls : [measure]
 
+			let barTimeSigChange: { n: number; d: number } | null = null
 			const allVoiceEvents: RawEvent[][] = []
 			const state = { tonicPc }
 			for(const container of containers) {
@@ -362,9 +370,15 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 						}
 					},
 					onTimeSig: (n, d) => {
-						if(!meterSeen && n > 0 && d > 0) {
-							meterSeen = true
-							sigN = n; sigD = d
+						if(n > 0 && d > 0) {
+							if(mIdx === 0 && !meterSeen) {
+								meterSeen = true
+								sigN = n; sigD = d
+							}
+							if(mIdx > 0 && (n !== curSigN || d !== curSigD)) {
+								barTimeSigChange = { n, d }
+							}
+							curSigN = n; curSigD = d
 							meterBeats = n * (4 / d)
 						}
 					},
@@ -373,6 +387,16 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 					},
 					warnings,
 				}))
+			}
+
+			// 若本声部未显式写换拍，沿用第一声部记录的换拍
+			if(barTimeSigChange) {
+				measureTimeSigs[mIdx] = barTimeSigChange
+			} else if(measureTimeSigs[mIdx]) {
+				const ts = measureTimeSigs[mIdx]!
+				curSigN = ts.n; curSigD = ts.d
+				meterBeats = ts.n * (4 / ts.d)
+				barTimeSigChange = ts
 			}
 
 			// 多声部：选择事件数最多的声部作为输出线（旋律/节奏骨架），
@@ -403,6 +427,11 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 				cursor = meterTicks
 			}
 
+			barPrefixes.push(
+				barTimeSigChange
+					? `[${barTimeSigChange.n}/${barTimeSigChange.d}] `
+					: ''
+			)
 			if(items.length === 0) {
 				measuresText.push('empty')
 			} else {
@@ -415,7 +444,12 @@ export function convertMscxToNMN(xmlText: string): ConvertResult {
 			}
 		}
 
-		const lineText = measuresText.join(' | ') + ' |||'
+		let lineText = ''
+		for(let i = 0; i < measuresText.length; i++) {
+			if(i > 0) lineText += ` |${barPrefixes[i] ? barPrefixes[i] : ' '}`
+			lineText += measuresText[i]
+		}
+		lineText += ' |||'
 		staffLines.push(partName ? `N["${partName}"]: ${lineText}` : `N: ${lineText}`)
 	})
 
