@@ -30,7 +30,11 @@
 			<section class="preview-pane">
 				<div class="pane-title">简谱预览</div>
 				<div id="render-progress" class="progress hidden"></div>
-				<div id="preview"></div>
+				<table class="print-frame">
+					<thead class="print-spacer"><tr><td><div class="print-top-margin"></div></td></tr></thead>
+					<tbody><tr><td><div id="preview"></div></td></tr></tbody>
+					<tfoot class="print-spacer"><tr><td><div class="print-bottom-margin"></div></td></tr></tfoot>
+				</table>
 				<div id="errors" class="errors hidden"></div>
 			</section>
 		</main>

@@ -159,6 +159,17 @@ opacity: 0;
 	display: none;
 }
 
+.print-frame,
+.print-frame > tbody,
+.print-frame > tbody > tr,
+.print-frame > tbody > tr > td {
+	display: contents;
+}
+
+.print-spacer {
+	display: none;
+}
+
 @page {
 	size: A4;
 	margin: 0;
@@ -193,9 +204,50 @@ opacity: 0;
 		overflow: visible;
 	}
 
-	#preview {
+	.print-frame {
+		display: table;
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	.print-frame > tbody {
+		display: table-row-group;
+	}
+
+	.print-frame > tbody > tr {
+		display: table-row;
+	}
+
+	.print-frame > tbody > tr > td,
+	.print-spacer td {
+		display: table-cell;
+		padding: 0;
+	}
+
+	.print-spacer {
+		display: table-header-group;
+	}
+
+	tfoot.print-spacer {
+		display: table-footer-group;
+	}
+
+	.print-top-margin {
+		height: 16mm;
+	}
+
+	.print-bottom-margin {
+		height: 14mm;
+	}
+
+	#preview,
+	#preview.wcl-equifield-root {
+		position: static !important;
+		left: auto !important;
+		transform: none !important;
+		width: 100% !important;
 		overflow: visible;
-		padding: 10mm 0;
+		padding: 0;
 	}
 
 	.wcl-equifield-field {
